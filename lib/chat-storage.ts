@@ -39,6 +39,10 @@ export type ChatContact = {
 export type ChatSession = {
     id: string;
     contactId: string;
+    /** Character avatars as shown inside this chat app only. Character profiles keep their own avatar. */
+    characterAvatars?: Record<string, string | null>;
+    /** Per-chat avatar memory used by autonomous avatar changes and "change back". */
+    characterAvatarHistories?: Record<string, import("./character-types").CharacterAvatarHistoryEntry[]>;
     lastMessageId?: string;
     lastMessagePreview?: string;
     unreadCount: number;
@@ -83,6 +87,7 @@ export type ChatSession = {
     // Group chat fields
     isGroup?: boolean;
     groupName?: string;
+    groupAvatar?: string;
     participantIds?: string[]; // characterId array
     groupVideoBackgrounds?: Record<string, string>; // characterId|"self" → image ID
     // Group admin fields ("self" = the user)
@@ -120,7 +125,7 @@ export type ChatMessage = {
         | "voice_call" | "video_call"
         | "accept_red_packet" | "decline_red_packet" | "accept_transfer" | "decline_transfer"
         | "payment_request" | "accept_payment_request" | "decline_payment_request"
-        | "music" | "music_share" | "music_notify" | "music_not_found"
+        | "listening_invite" | "music" | "music_share" | "music_notify" | "music_not_found"
         | "xiaohongshu_note_share"
         | "gift"
         | "contact_card"
@@ -137,6 +142,8 @@ export type ChatMessage = {
     origin?: "chat" | "reading_discuss" | "custom_app" | "custom_app_background" | "story_floating_phone";
     mediaUrl?: string;
     mediaData?: {
+        visionDescription?: string;
+        listeningInvite?: { roomId: string; initiator?: "user" | "character"; response?: "accepted" | "declined"; title?: string; artist?: string; coverUrl?: string };
         amount?: number;          // 红包/转账金额
         count?: number;           // 红包个数
         label?: string;           // 红包留言/转账备注/照片描述/位置名/表情名
@@ -1212,6 +1219,10 @@ export function removeChatContact(characterId: string) {
 }
 
 // ── CRUD for Sessions ─────────────────────────
+export function getChatSessionMetadata(): readonly ChatSession[] {
+    return _sessionsCache;
+}
+
 export function loadChatSessions(): ChatSession[] {
     const normalized = normalizeChatSessions(_sessionsCache);
     const redirectedMessages = redirectMessagesToPreferredSessions(normalized.redirects);
@@ -1255,7 +1266,7 @@ export function createOrGetSession(contactId: string): ChatSession {
     return newSession;
 }
 
-export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean }): ChatSession {
+export function createGroupSession(groupName: string, participantIds: string[], options?: { isSpectator?: boolean; groupAvatar?: string }): ChatSession {
     const sessions = loadChatSessions();
     const isSpectator = options?.isSpectator === true;
     const newSession: ChatSession = {
@@ -1269,6 +1280,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
         visionImagePromptLimit: DEFAULT_VISION_IMAGE_PROMPT_LIMIT,
         isGroup: true,
         groupName,
+        groupAvatar: options?.groupAvatar,
         participantIds,
         // 围观群用户不在群内，群主落在第一位成员头上
         groupOwnerId: isSpectator ? participantIds[0] : "self",

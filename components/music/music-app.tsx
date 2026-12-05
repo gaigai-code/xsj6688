@@ -27,18 +27,20 @@ import {
 } from "@/lib/music-service";
 import { clearMusicCloudSyncData } from "@/lib/chat-engine";
 import MusicCommentsPage from "./music-comments";
+import ListeningLibrary from "./listening-library";
 import {
     loadMusicBg, saveMusicBg, clearMusicBg, fileToCompressedDataUrl, appBgStyle,
     MUSIC_BG_EVENT, type MusicBgConfig, type MusicPlayerBgMode,
 } from "@/lib/music-bg";
+import { MUSIC_HOME_EVENT, consumeMusicHomeRequest } from "@/lib/music-navigation";
 
-type Props = { onClose: () => void };
-type TabId = "recommend" | "mine" | "search" | "local";
+type Props = { onClose: () => void; headerAccessory?: React.ReactNode; initialTogether?: boolean; listeningSessionId?: string };
+type TabId = "recommend" | "mine" | "search" | "local" | "together";
 
-export default function MusicApp({ onClose }: Props) {
+export default function MusicApp({ onClose, headerAccessory, initialTogether = false, listeningSessionId }: Props) {
     const [tracks, setTracks] = useState<MusicTrack[]>([]);
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState<TabId>("local");
+    const [tab, setTab] = useState<TabId>(initialTogether ? "together" : "mine");
     const [hasNetease, setHasNetease] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
     const [showCssEditor, setShowCssEditor] = useState(false);
@@ -54,6 +56,20 @@ export default function MusicApp({ onClose }: Props) {
     const musicLoadingFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [bgCfg, setBgCfg] = useState<MusicBgConfig>(() => loadMusicBg());
     const player = useMusicControls();
+
+    useEffect(() => {
+        const returnHome = () => {
+            if (!consumeMusicHomeRequest()) return;
+            setTab("mine");
+            setActivePlaylist(null);
+            setDailyView(null);
+            setShowSettings(false);
+            setShowCssEditor(false);
+        };
+        window.addEventListener(MUSIC_HOME_EVENT, returnHome);
+        returnHome();
+        return () => window.removeEventListener(MUSIC_HOME_EVENT, returnHome);
+    }, []);
 
     useEffect(() => {
         const handleBgChange = () => setBgCfg(loadMusicBg());
@@ -76,7 +92,7 @@ export default function MusicApp({ onClose }: Props) {
         loadAllTracks().then(t => { setTracks(t); setLoading(false); });
         const neteaseOk = isNeteaseConfigured();
         setHasNetease(neteaseOk);
-        if (neteaseOk) setTab("recommend");
+        if (neteaseOk && !initialTogether) setTab("recommend");
         setCustomCss(kvGet("music-custom-css") || "");
         // Load cached playlists immediately, then refresh from API
         if (neteaseOk) {
@@ -320,6 +336,7 @@ export default function MusicApp({ onClose }: Props) {
             </div>
 
             {/* Tab content */}
+            {tab === "together" && <ListeningLibrary heroActions={headerAccessory} heroSessionId={listeningSessionId} />}
             {tab === "recommend" && hasNetease && (dailyView ? (
                 <DailySongsPage
                     songs={dailyView}
