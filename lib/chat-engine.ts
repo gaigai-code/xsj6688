@@ -64,6 +64,8 @@ import { maybeRunSummarization } from "./memory-summarizer";
 import { prepareShortTermContext } from "./short-term-assembler";
 import { parseActionTags, dispatchActions } from "./action-parser";
 import { findEnabledToolForSchema, getEnabledTools, type EnabledTool } from "./tool-storage";
+import { isListeningTool, selectChatRequestTools, listeningCapabilityPrompt } from "./listening-capability";
+import { pendingListeningInvite, listeningInviteFirstInstruction, createListeningInviteStreamObserver } from "./listening-invite-fast";
 import { formatToolsForPrompt, formatToolSchema } from "./tool-prompt";
 import { parseToolCalls, parseToolFetches, executeToolCalls, formatToolResults } from "./tool-executor";
 import type { ToolCall, ToolResult } from "./tool-executor";
@@ -1832,6 +1834,7 @@ export async function buildChatPromptMessages(
     regexes: RegexConfig[];
     userIdentity: ReturnType<typeof resolveUserIdentity>;
     toolsEnabled: boolean;
+    enabledTools: EnabledTool[];
 }> {
     const chars = loadCharacters();
     const character = chars.find(c => c.id === session.contactId);
@@ -1846,8 +1849,11 @@ export async function buildChatPromptMessages(
     }
 
     const apiConfigs = loadApiConfigs();
-    const config = apiConfigs.find(c => c.id === activeSlot.apiConfigId);
-    if (!config) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
+    const boundConfig = apiConfigs.find(c => c.id === activeSlot.apiConfigId);
+    if (!boundConfig) throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
+    const fastInvite = resolvedAppId === "chat" && !options?.appTags?.includes("offline") && !options?.promptProfile
+        ? pendingListeningInvite(session, history) : null;
+    const config = fastInvite ? { ...boundConfig, enableImageRecognition: false } : boundConfig;
 
     const presets = loadPresets();
     let preset = activeSlot.presetId ? presets.find(p => p.id === activeSlot.presetId) || null : null;
@@ -1994,6 +2000,10 @@ export async function buildChatPromptMessages(
         offlineSummaryTag: preset?.story_summary_tag?.trim() || "summary",
         nativeToolHistory: usesNativeActions,
     });
+    if (resolvedAppId === "chat" && !isOfflineMode) {
+        const listeningTools = listeningCapabilityPrompt(enabledTools, usesNativeActions, false, llmMessages, { sessionId: session.id, characterIds: [character.id] });
+        if (listeningTools) llmMessages.push({ role: "system", content: listeningTools, _debugMeta: { marker: "listening_capability" } });
+    }
     const avatarChangeIntent = !session.isGroup
         ? findUserAvatarChangeIntent(historyForPrompt, session.id, character.id)
         : null;
@@ -2020,9 +2030,10 @@ export async function buildChatPromptMessages(
             content: "本次自定义 APP AI 任务只输出严格 JSON。不要输出 Markdown 代码块、解释文字或聊天富媒体指令。",
         });
     }
+    if (fastInvite) llmMessages.push({ role: "system", content: listeningInviteFirstInstruction(fastInvite) });
     appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
 
-    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
+    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled, enabledTools };
 }
 
 export type ChatCompletionCallbacks = {
@@ -2555,6 +2566,10 @@ export async function generateChatCompletion(
     options?: ChatPromptBuildOptions & { signal?: AbortSignal },
     callbacks?: ChatCompletionCallbacks,
 ): Promise<ChatCompletionResult> {
+    const invitation = !options?.appTags?.includes("offline") && !options?.promptProfile && (!options?.appId || options.appId === "chat")
+        ? pendingListeningInvite(session, history) : null;
+    // Transient override: consent must be observable before the rest of the answer.
+    if (invitation) session = { ...session, streamOnline: true };
     // 发送兜底（离线推送）：生成期间在服务端挂一张带心跳租约的保险单，
     // 本地完成即撤销；App 被杀则心跳停跳，服务端接管生成并推送。
     const bailoutRef: ReplyBailoutRef = {
@@ -2587,7 +2602,18 @@ async function generateChatCompletionCore(
     callbacks: ChatCompletionCallbacks | undefined,
     bailoutRef: ReplyBailoutRef,
 ): Promise<ChatCompletionResult> {
-    const { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled } = await buildChatPromptMessages(session, history, options);
+    const inviteStartedAt = Date.now();
+    const invitation = !options?.appTags?.includes("offline") && !options?.promptProfile && (!options?.appId || options.appId === "chat")
+        ? pendingListeningInvite(session, history) : null;
+    const { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled, enabledTools } = await buildChatPromptMessages(session, history, options);
+    if (invitation) {
+        const observer = createListeningInviteStreamObserver(invitation, { signal: options?.signal, thinkingTags: [preset?.online_thinking_tag || "thinking"], startedAt: inviteStartedAt });
+        const original = callbacks;
+        callbacks = { ...original, onStreamDelta: delta => {
+            observer.push(delta);
+            return original?.onStreamDelta?.(delta);
+        } };
+    }
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
 
     // 追问有自己的排期时兜底（followup:key），这里只为普通回复生成挂单。
@@ -2723,8 +2749,10 @@ async function generateChatCompletionCore(
         }
 
         // Check for [获取指令:xxx] and [执行动作:xxx({...})]
-        const toolFetches = toolsEnabled ? parseToolFetches(afterActionStrip) : [];
-        const { toolCalls } = toolsEnabled ? parseToolCalls(afterActionStrip) : { toolCalls: [] };
+        const listeningOnly = enabledTools.length > 0 && enabledTools.every(isListeningTool);
+        const allowedTool = (name: string) => !listeningOnly || enabledTools.some(tool => tool.name === name);
+        const toolFetches = toolsEnabled ? parseToolFetches(afterActionStrip).filter(fetch => allowedTool(fetch.name)) : [];
+        const { toolCalls } = toolsEnabled ? { toolCalls: parseToolCalls(afterActionStrip).toolCalls.filter(call => allowedTool(call.name)) } : { toolCalls: [] };
         const assistantForToolContext = stripStateAndInnerForPrompt(filteredOutput);
 
         // No tool activity — final round
