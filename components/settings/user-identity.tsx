@@ -5,12 +5,21 @@ import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check } fro
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { Input } from "@/components/ui/form";
+import { UserPortraitSettings } from "./user-portrait-settings";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { deletePhoneIdentity } from "@/lib/identity-lifecycle";
+import { createIdentityId } from "@/lib/identity-space";
+import styles from "./user-identity.module.css";
 
 export type UserIdentity = {
     id: string;
     name: string;
+    previousNames?: string[];
     avatarUrl?: string;
+    chatAvatarUrl?: string;
+    portraitEnabled?: boolean;
+    portraitUrl?: string;
+    portraitDescription?: string;
     bio: string;
     gender: string;
     age: string;
@@ -67,14 +76,15 @@ export function UserIdentitySettings() {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [isNewIdentity, setIsNewIdentity] = useState(false);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [deleteBusy, setDeleteBusy] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
 
     useEffect(() => {
         const saved = loadUserIdentities();
         if (saved.length > 0) {
             setIdentitiesRaw(saved);
         } else {
-            setIdentitiesRaw(DEFAULT_IDENTITIES);
-            saveUserIdentities(DEFAULT_IDENTITIES);
+            setIdentitiesRaw([]);
         }
     }, []);
 
@@ -85,7 +95,7 @@ export function UserIdentitySettings() {
 
     const addIdentity = useCallback(() => {
         const newIdentity: UserIdentity = {
-            id: `identity-${Date.now()}`,
+            id: `identity-${createIdentityId()}`,
             name: "新身份",
             bio: "",
             gender: "保密",
@@ -113,7 +123,7 @@ export function UserIdentitySettings() {
     }, [addIdentity, setSubpageRightAction]);
 
     const updateIdentity = (id: string, updates: Partial<UserIdentity>) => {
-        setIdentities(identities.map(i => i.id === id ? { ...i, ...updates } : i));
+        setIdentities(loadUserIdentities().map(i => i.id === id ? { ...i, ...updates } : i));
     };
 
     const removeIdentity = (id: string) => {
@@ -207,14 +217,14 @@ export function UserIdentitySettings() {
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet" data-ui="modal-sheet">
+                    <div className={`modal-sheet ${styles.editor}`} data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
                             <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
                             <span className="modal-header-title">{isNewIdentity ? "添加身份" : "编辑身份"}</span>
                             <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
                         </div>
 
-                        <div className="modal-body hide-scrollbar flex flex-col gap-4 pb-10" data-ui="modal-body">
+                        <div className={`modal-body flex flex-col gap-4 pb-10 ${styles.body}`} data-ui="modal-body">
                             {(() => {
                                 const identity = identities.find(c => c.id === editingId);
                                 if (!identity) return null;
@@ -265,6 +275,7 @@ export function UserIdentitySettings() {
                                             </div>
                                         </div>
 
+                                        <UserPortraitSettings identity={identity} onChange={updates => updateIdentity(identity.id, updates)} />
                                         <div className="flex gap-3">
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
                                                 <label className="menu-desc ml-1">名字 (Name)</label>
@@ -320,7 +331,7 @@ export function UserIdentitySettings() {
                                                 value={identity.bio}
                                                 onChange={(e) => updateIdentity(identity.id, { bio: e.target.value })}
                                                 placeholder="简单描述一下自己，这会作为AI了解您的基础背景..."
-                                                rows={3}
+                                                rows={6}
                                                 className="ui-textarea"
                                             />
                                         </div>
@@ -331,7 +342,7 @@ export function UserIdentitySettings() {
                                                 value={identity.customSettings}
                                                 onChange={(e) => updateIdentity(identity.id, { customSettings: e.target.value })}
                                                 placeholder="更深度的性格爱好描述，对话的特殊要求等..."
-                                                rows={4}
+                                                rows={7}
                                                 className="ui-textarea"
                                             />
                                         </div>
@@ -346,18 +357,24 @@ export function UserIdentitySettings() {
             {confirmDeleteId && (
                 <ConfirmDialog
                     title="确认删除？"
-                    message="删除身份卡片后无法恢复。是否继续？"
+                    message="将删除这个身份的聊天、关系、记忆、钱包及所有应用数据。共享角色档案保留。是否继续？"
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="确认删除"
                     cancelLabel="取消"
                     onConfirm={() => {
-                        removeIdentity(confirmDeleteId);
-                        setConfirmDeleteId(null);
+                        if (deleteBusy) return;
+                        setDeleteBusy(true); setDeleteError("");
+                        void deletePhoneIdentity(confirmDeleteId).catch(error => {
+                            setDeleteError(error instanceof Error ? error.message : "删除未完成，请重试");
+                            setDeleteBusy(false);
+                        });
                     }}
                     onCancel={() => setConfirmDeleteId(null)}
                 />
             )}
+            {deleteBusy && <p role="status" className="menu-desc">正在删除身份数据…</p>}
+            {deleteError && <p role="alert" className="menu-desc">{deleteError}</p>}
         </div>
     );
 }
