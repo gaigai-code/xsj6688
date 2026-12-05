@@ -21,6 +21,8 @@ import {
     expandToolNameMacros,
     toolNameMatches,
 } from "./tool-storage";
+import { executeListeningAction } from "./listening-tool-actions";
+import { LISTENING_TOOL_DEFINITIONS } from "./listening-tool-definitions";
 import { executeCustomAppToolCall } from "./custom-app-tool-runtime";
 import { characterWorkspace, agentComputerRequest, isAgentComputerConfigured } from "./agent-computer";
 import { AGENT_COMPUTER_CAPABILITY_ID, CALENDAR_MANAGEMENT_CAPABILITY_ID, LOCAL_DATA_LIBRARY_CAPABILITY_ID, MEMORY_WRITE_CAPABILITY_ID, MUSIC_CONTROL_CAPABILITY_ID, NOTE_WALL_CAPABILITY_ID, REALITY_BRIDGE_CAPABILITY_ID, SEND_FILE_CAPABILITY_ID, TIMED_WAKE_CAPABILITY_ID, TOOLBOX_MANAGEMENT_CAPABILITY_ID, getInternalCapability } from "./internal-capability-storage";
@@ -776,6 +778,7 @@ async function executeCompositeTool(
 }
 
 function normalizeInternalToolResult(result: ToolResult): ToolResult {
+    if (LISTENING_TOOL_DEFINITIONS.some(tool => tool.name === result.name)) return result;
     return {
         ...result,
         continueConversation: true,
@@ -784,6 +787,10 @@ function normalizeInternalToolResult(result: ToolResult): ToolResult {
 }
 
 async function executeInternalTool(call: ToolCall, context?: ToolExecutionContext): Promise<ToolResult | null> {
+    if (LISTENING_TOOL_DEFINITIONS.some(tool => tool.name === call.name)) {
+        try { return { name: call.name, success: true, data: JSON.stringify(await executeListeningAction(call.name, call.args, context || {})), continueConversation: true, persistToHistory: false }; }
+        catch (error) { return { name: call.name, success: false, error: error instanceof Error ? error.message : String(error), continueConversation: true, persistToHistory: false }; }
+    }
     if (isNoteWallToolName(call.name)) return executeNoteWallTool(call, context);
     if (isMusicControlToolName(call.name)) return executeMusicControlTool(call, context);
     if (isCalendarToolName(call.name)) return executeCalendarTool(call, context);
