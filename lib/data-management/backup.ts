@@ -33,7 +33,6 @@ function isBackupManifest(value: unknown): value is BackupManifest {
     && SUPPORTED_BACKUP_VERSIONS.has(Number(manifest.version))
     && typeof manifest.createdAt === "string"
     && Number.isFinite(Date.parse(manifest.createdAt))
-    && (manifest.dynamicImageDays === undefined || manifest.dynamicImageDays === 3 || manifest.dynamicImageDays === 7)
     && isFiniteNonNegative(manifest.totalBytes)
     && isFiniteNonNegative(manifest.totalRecords)
     && Array.isArray(manifest.modules)
@@ -160,8 +159,6 @@ export type BackupOptions = {
    * 云端备份不传这个（连接云的凭据不该躺在那个云里）。
    */
   includeCloudCredentials?: boolean;
-  /** Keep only recent dynamic images; avatars and desktop/theme assets stay complete. */
-  dynamicImageDays?: 3 | 7;
 };
 
 /** 云服务连接信息的附加数据源：挂在「设置与规则」模块下，导入时按普通键值写回 */
@@ -238,10 +235,7 @@ export async function buildSingleSourcePayload(
   if (!source) throw new Error(`找不到 ${dataModule.label} 的第 ${sourceIndex + 1} 个数据源`);
   const stripping = Boolean(options.excludeMedia) && !MEDIA_KEEP_MODULE_IDS.has(dataModule.id);
   const moduleCollector = stripping ? undefined : collector;
-  const imageCutoffMs = options.dynamicImageDays
-    ? Date.now() - options.dynamicImageDays * 24 * 60 * 60 * 1000
-    : undefined;
-  let sourcePayload = await exportSource(source, moduleCollector, stripping, imageCutoffMs);
+  let sourcePayload = await exportSource(source, moduleCollector, stripping);
   if (stripping) sourcePayload = stripMediaFromSource(sourcePayload);
   const records = countSourceRecords(sourcePayload);
   const payload: ModulePayload = { moduleId: dataModule.id, sources: [sourcePayload] };
@@ -316,7 +310,6 @@ async function buildEnvelope(moduleIds?: DataModuleId[], options: BackupOptions 
     totalBytes: manifestModules.reduce((sum, item) => sum + item.bytes, 0),
     totalRecords: manifestModules.reduce((sum, item) => sum + item.records, 0),
     ...(options.excludeMedia ? { mediaExcluded: true } : {}),
-    ...(!options.excludeMedia && options.dynamicImageDays ? { dynamicImageDays: options.dynamicImageDays } : {}),
   };
 
   return { manifest, modules: modulePayloads };
@@ -411,7 +404,6 @@ export async function createBackupBlob(moduleIds?: DataModuleId[], options: Back
     totalBytes,
     totalRecords,
     ...(options.excludeMedia ? { mediaExcluded: true } : {}),
-    ...(!options.excludeMedia && options.dynamicImageDays ? { dynamicImageDays: options.dynamicImageDays } : {}),
   };
   zip.file("manifest.json", JSON.stringify(manifest, null, 2));
 
