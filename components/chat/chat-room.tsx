@@ -15,6 +15,7 @@ import { parseAIResponse, type ParsedMessagePart } from "@/lib/rich-message-pars
 import { isKnownStickerLabel } from "@/lib/sticker-data";
 import { translateReasoningText } from "@/lib/reasoning-translate";
 import { MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent } from "./message-bubble";
+import { ForwardChatSheet } from "./forwarded-chat";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { PhotoInputModal, TextPhotoModal, VoiceRecordModal, RedPacketModal, LocationInputModal, SystemInstructionModal } from "./rich-input-modals";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
@@ -57,7 +58,7 @@ import { useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismi
 import { cancelBailoutKey } from "@/lib/push-bailout-client";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
-import { AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X } from "lucide-react";
+import { AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, Send, X } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { setChatActive } from "@/lib/music-action-queue";
@@ -1321,6 +1322,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
     const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(new Set());
     const [showConfirmMultiDelete, setShowConfirmMultiDelete] = useState(false);
+    const [showForwardSheet, setShowForwardSheet] = useState(false);
+    const [selectionPurpose, setSelectionPurpose] = useState<"delete" | "forward">("delete");
     const [expandedMonologueId, setExpandedThinkingId] = useState<string | null>(null);
     // 思维链底部弹窗：存当前查看的 reasoning 文本，null = 关闭
     const [reasoningSheetText, setReasoningSheetText] = useState<string | null>(null);
@@ -5021,7 +5024,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         return wrapperRef.current ? createPortal(menu, wrapperRef.current) : menu;
     };
 
-    const renderDeleteOnlyContextMenu = (onDelete: () => void, onMultiSelect?: () => void) => {
+    const renderDeleteOnlyContextMenu = (onDelete: () => void, onMultiSelect?: () => void, onForward?: () => void) => {
         const menu = (
             <div
                 onPointerDown={e => e.stopPropagation()}
@@ -5037,6 +5040,15 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         }}
                         className="ctx-menu-btn"
                     >多选</button>
+                )}
+                {onForward && (
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onForward();
+                        }}
+                        className="ctx-menu-btn"
+                    >转发</button>
                 )}
                 <button
                     onClick={(e) => {
@@ -5336,6 +5348,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         setIsMultiSelectMode(false);
         setSelectedMessageIds(new Set());
         setShowConfirmMultiDelete(false);
+        setSelectionPurpose("delete");
     }, []);
 
     const toggleMultiSelectedMessage = useCallback((messageId: string) => {
@@ -5354,6 +5367,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         setShowEmojiPanel(false);
         setShowStickerPanel(false);
         setShowPlusMenu(false);
+        setSelectionPurpose("delete");
+        setIsMultiSelectMode(true);
+        setSelectedMessageIds(new Set([storedId]));
+    }, [getSelectableStoredMessageId]);
+
+    const startForwardSelection = useCallback((msg: RenderChatMessage) => {
+        const storedId = getSelectableStoredMessageId(msg);
+        if (!storedId) return;
+        closeContextMenu();
+        setShowEmojiPanel(false);
+        setShowStickerPanel(false);
+        setShowPlusMenu(false);
+        setSelectionPurpose("forward");
         setIsMultiSelectMode(true);
         setSelectedMessageIds(new Set([storedId]));
     }, [getSelectableStoredMessageId]);
@@ -5958,7 +5984,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                     >
                                         {msg.role === "user" ? "你" : (character?.name || "对方")}撤回了一条消息
-                                        {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
+                                        {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg), () => startForwardSelection(msg))}
                                     </div>
                                 ) : (
                                     <>
@@ -5989,7 +6015,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                     {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                                 >
                                                     <span className="chat-monologue-heart ts-18 leading-none inline-block" {...(expandedMonologueId === msg.id ? { "data-active": "" } : {})}><svg viewBox="0 0 16 16" width="18" height="18" style={{display:"block"}}><path d="M8 14s-6-4-6-8c0-2.5 1.5-4 3.5-4 1 0 2 .5 2.5 1.5C8.5 2.5 9.5 2 10.5 2 12.5 2 14 3.5 14 6c0 4-6 8-6 8z" fill="currentColor"/></svg></span>
-                                                    {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
+                                                    {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg), () => startForwardSelection(msg))}
                                                 </div>
                                             ) : (
                                                 <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
@@ -6226,22 +6252,36 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         <X size={20} strokeWidth={1.8} />
                     </button>
                     <div className="chat-multi-select-summary">
-                        <strong>已选 {selectedMessageIds.size} 条</strong>
+                        <strong>{selectionPurpose === "forward" ? "转发记录" : "已选"} {selectedMessageIds.size} 条</strong>
                         <span>
-                            {multiDeleteTargetIds.length > selectedMessageIds.size
-                                ? `实际删除 ${multiDeleteTargetIds.length} 条，含隐藏历史`
-                                : `实际删除 ${multiDeleteTargetIds.length} 条`}
+                            {selectionPurpose === "forward"
+                                ? "选择要转发到其它聊天/朋友圈的记录"
+                                : multiDeleteTargetIds.length > selectedMessageIds.size
+                                    ? `实际删除 ${multiDeleteTargetIds.length} 条，含隐藏历史`
+                                    : `实际删除 ${multiDeleteTargetIds.length} 条`}
                         </span>
                     </div>
-                    <button
-                        type="button"
-                        className="chat-multi-select-delete-btn"
-                        disabled={selectedMessageIds.size === 0 || multiDeleteTargetIds.length === 0}
-                        onClick={confirmMultiDelete}
-                    >
-                        <Trash2 size={18} strokeWidth={1.8} />
-                        删除
-                    </button>
+                    {selectionPurpose === "forward" ? (
+                        <button
+                            type="button"
+                            className="chat-multi-select-forward-btn"
+                            disabled={selectedMessageIds.size === 0}
+                            onClick={() => setShowForwardSheet(true)}
+                        >
+                            <Send size={18} strokeWidth={1.8} />
+                            转发
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            className="chat-multi-select-delete-btn"
+                            disabled={selectedMessageIds.size === 0 || multiDeleteTargetIds.length === 0}
+                            onClick={confirmMultiDelete}
+                        >
+                            <Trash2 size={18} strokeWidth={1.8} />
+                            删除
+                        </button>
+                    )}
                 </div>
             )}
             {!isMultiSelectMode && (offlineMode ? (
@@ -6310,6 +6350,19 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     cancelLabel="取消"
                     onConfirm={handleMultiDeleteConfirmed}
                     onCancel={() => setShowConfirmMultiDelete(false)}
+                />
+            )}
+
+            {showForwardSheet && (
+                <ForwardChatSheet
+                    source={session}
+                    selectedIds={selectedMessageIds}
+                    onClose={() => setShowForwardSheet(false)}
+                    onSent={() => {
+                        setShowForwardSheet(false);
+                        cancelMultiSelect();
+                        showChatToast("已转发");
+                    }}
                 />
             )}
 
