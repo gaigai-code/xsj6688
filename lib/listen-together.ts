@@ -4,6 +4,7 @@ import { assertIdentityActive, getCurrentIdentityId } from "./identity-runtime";
 import { assertCharacterIdentityAccess, canCurrentIdentityInteract } from "./identity-access";
 import { getMusicControlBridge } from "./music-control-bridge";
 import { pushChatMessage, loadChatSessions, updateMessageMediaData, loadChatMessages, CHAT_REQUEST_REPLY_EVENT } from "./chat-storage";
+import { getNowMs } from "./virtual-time";
 export { CHARACTER_LISTENING_INVITE_PROTOCOL } from "./music-sharing-protocol";
 
 export type ListeningRoom = {
@@ -82,7 +83,7 @@ export function inviteGroupListeningRoom(sessionId: string, initiatorId?: string
         if (existing.userJoined !== false) throw new Error("请先结束当前的一起听");
         endRoom(existing);
     }
-    room = { id: createInvitationId(), identityId: getCurrentIdentityId(), sessionId, characterId: initiatorId || ids[0], isGroup: true, userJoined: !initiatorId, initiator: initiatorId ? "character" : "user", status: "invited", startedAt: Date.now(), members: ids.map(characterId => ({ characterId, status: characterId === initiatorId ? "joined" : "invited", joinedAt: characterId === initiatorId ? Date.now() : undefined })) };
+    room = { id: createInvitationId(), identityId: getCurrentIdentityId(), sessionId, characterId: initiatorId || ids[0], isGroup: true, userJoined: !initiatorId, initiator: initiatorId ? "character" : "user", status: "invited", startedAt: getNowMs(), members: ids.map(characterId => ({ characterId, status: characterId === initiatorId ? "joined" : "invited", joinedAt: characterId === initiatorId ? getNowMs() : undefined })) };
     emit(); return room;
 }
 export function respondGroupListeningMember(roomId: string, sessionId: string, characterId: string, action: "接受" | "拒绝" | "退出", batchId?: string) {
@@ -94,7 +95,7 @@ export function respondGroupListeningMember(roomId: string, sessionId: string, c
     if (member.status === status) return;
     settleListeningTime();
     if (member.rankStarted && status !== "joined") rankingEvent(current, characterId, "end");
-    const members = current.members!.map(m => m === member ? { characterId, status: status as "joined" | "declined", joinedAt: status === "joined" ? Date.now() : undefined } : m);
+    const members = current.members!.map(m => m === member ? { characterId, status: status as "joined" | "declined", joinedAt: status === "joined" ? getNowMs() : undefined } : m);
     const joined = current.userJoined && members.some(m => m.status === "joined");
     room = { ...current, members, status: joined ? "joined" : "invited", ...(status === "joined" && batchId ? {glowBatchId:batchId} : {}), ...(status === "joined" && (!batchId || current.glowBatchId !== batchId) && (!current.lastGlowAt || Date.now()-current.lastGlowAt > 3518) ? { lastGlowAt: undefined, glowEpoch: (current.glowEpoch || 0)+1, glowBatchId: batchId } : {}) };
     if (joined) { startRanks(); beginAccounting(); } else stopAccounting();
@@ -124,7 +125,7 @@ export function inviteListeningRoom(sessionId: string, characterId: string): Lis
     const current = getListeningRoom();
     if (current && current.status !== "declined" && current.userJoined !== false && current.sessionId !== sessionId) throw new Error("请先结束当前的一起听");
     if (current) endRoom(current);
-    room = { id: createInvitationId(), identityId: getCurrentIdentityId(), sessionId, characterId, status: "invited", startedAt: Date.now() };
+    room = { id: createInvitationId(), identityId: getCurrentIdentityId(), sessionId, characterId, status: "invited", startedAt: getNowMs() };
     emit(); return room;
 }
 export function leaveListeningRoom(sessionId: string) {
@@ -140,7 +141,7 @@ export function joinGroupListeningAsUser(sessionId: string) {
     if (!current?.isGroup || current.sessionId !== sessionId || current.userJoined) return;
     const session = loadChatSessions().find(s => s.id === sessionId);
     if (!session || session.isSpectator) throw new Error("当前群聊不能加入");
-    room = {...current,userJoined:true,status:joinedIds(current).length ? "joined" : "invited",lastGlowAt:undefined,glowEpoch:(current.glowEpoch||0)+1,members:current.members?.map(m=>m.status === "joined" ? {...m,joinedAt:Date.now(),rankStarted:false}:m)};
+    room = {...current,userJoined:true,status:joinedIds(current).length ? "joined" : "invited",lastGlowAt:undefined,glowEpoch:(current.glowEpoch||0)+1,members:current.members?.map(m=>m.status === "joined" ? {...m,joinedAt:getNowMs(),rankStarted:false}:m)};
     if (room.status === "joined") {startRanks();beginAccounting();} emit();
 }
 export function recordListeningGlow(roomId: string) {
@@ -269,7 +270,7 @@ export function applyListeningRoomReply(text: string, sessionId: string, actorId
         let notice = "";
         if (action === "退出") { endRoom(current); room = null; notice = "对方结束了一起听。"; }
         else if (current.status === "invited" && current.initiator !== "character") {
-            room = { ...current, status: action === "接受" ? "joined" : "declined", startedAt: Date.now() };
+            room = { ...current, status: action === "接受" ? "joined" : "declined", startedAt: getNowMs() };
             if (action === "接受") { startRanks(); beginAccounting(); }
             notice = action === "接受" ? "对方加入了一起听。" : "对方拒绝了一起听邀请。";
         }
@@ -301,8 +302,8 @@ export async function respondToListeningInvitation(id: string, sessionId: string
         }
         if (getListeningRoom()?.id !== id || current.identityId !== getCurrentIdentityId()) return;
         if (current.isGroup) {
-            room = { ...current, userJoined: accept, status: accept && current.members?.some(m => m.status === "joined") ? "joined" : "invited", startedAt: Date.now(), lastGlowAt: undefined, glowEpoch: (current.glowEpoch || 0)+1 };
-        } else room = { ...current, status: accept ? "joined" : "declined", startedAt: Date.now() };
+            room = { ...current, userJoined: accept, status: accept && current.members?.some(m => m.status === "joined") ? "joined" : "invited", startedAt: getNowMs(), lastGlowAt: undefined, glowEpoch: (current.glowEpoch || 0)+1 };
+        } else room = { ...current, status: accept ? "joined" : "declined", startedAt: getNowMs() };
         if (accept && room.status === "joined") { startRanks(); beginAccounting(); }
         const message = loadChatMessages(sessionId).find(item => item.id === current.invitationMessageId);
         if (message?.mediaData?.listeningInvite) updateMessageMediaData(message.id, { ...message.mediaData, listeningInvite: { ...message.mediaData.listeningInvite, response: accept ? "accepted" : "declined" } });

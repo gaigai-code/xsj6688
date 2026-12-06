@@ -27,6 +27,7 @@ import { retryChatGeneratedImage } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { ListeningInviteCard } from "./listening-invite-card";
+import { IMessageTapbackBadge } from "./imessage-tapback-badge";
 import { ScanPayCard } from "@/components/chat/scan-pay-card";
 import { payWithWalletBalance } from "@/lib/wallet-storage";
 import { formatShoppingPaymentRequestHistory } from "@/lib/shopping-payment-request";
@@ -1609,6 +1610,9 @@ function QuoteBubble({ msg, displayContent, defaultTranslationExpanded = false }
                 </div>
             )}
             {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} />}
+            {(d?.tapback || d?.tapbacks?.length) && (
+                <IMessageTapbackBadge tapback={d.tapback} tapbackBy={d.tapbackBy || "user"} reactions={d.tapbacks} />
+            )}
         </div>
     );
 }
