@@ -17,6 +17,8 @@ import { formatCharacterRelationsForPrompt } from "./character-world-storage";
 import { buildCharacterTimeContext, buildGroupTimeContext, type CharacterTimeContext } from "./character-time";
 import { formatShoppingPaymentRequestHistory } from "./shopping-payment-request";
 import { buildGroupAdminBracketText } from "./group-admin";
+import { CHARACTER_LISTENING_INVITE_PROTOCOL, listeningRoomPrompt } from "./listen-together";
+import { MUSIC_LISTENING_INSTRUCTION } from "./music-listening";
 
 export type LLMMessageRole = "system" | "user" | "assistant" | "tool";
 export type LLMToolCallPayload = { id: string; name: string; args: Record<string, unknown>; thoughtSignature?: string };
@@ -1054,6 +1056,18 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
                 });
             }
         });
+    }
+
+    // --- 一起听：邀请协议 + 房间状态 + 音乐聆听指令 ---
+    if (appId === "chat" && activeTags.includes("text") && history.at(-1)?.sessionId) {
+        blocks.push({ text: CHARACTER_LISTENING_INVITE_PROTOCOL, role: "system", depth: 0, order: Number.MAX_SAFE_INTEGER - 4, marker: "character_listening_invite" });
+    }
+    const together = appId === "chat" ? listeningRoomPrompt(character.id, history.at(-1)?.sessionId) : "";
+    if (together || history.some(message => message.listeningContext || message.mediaType === "music_share" || message.mediaType === "music")) {
+        blocks.push({ text: MUSIC_LISTENING_INSTRUCTION, role: "system", depth: 0, order: Number.MAX_SAFE_INTEGER - 3, marker: "music_listening" });
+    }
+    if (appId === "chat" && together) {
+        blocks.push({ text: together, role: "system", depth: 0, order: Number.MAX_SAFE_INTEGER - 2, marker: "listen_together" });
     }
 
     // --- Sort: depth descending, then order ascending ---
@@ -2224,6 +2238,8 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
             });
         });
     }
+
+    if (history.some(message => message.listeningContext || message.mediaType === "music_share" || message.mediaType === "music")) blocks.push({ text: MUSIC_LISTENING_INSTRUCTION, role: "system", depth: 0, order: Number.MAX_SAFE_INTEGER - 1, marker: "music_listening" });
 
     // Sort: depth descending, then order ascending
     blocks.sort((a, b) => {

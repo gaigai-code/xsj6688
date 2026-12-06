@@ -16,6 +16,7 @@ import { parseAIResponse } from "./rich-message-parser";
 import { extractTextToolDirectiveText } from "./text-tool-protocol";
 import { deleteGroupKickMemoriesForGroup } from "./group-kick-memory";
 import { findUserAvatarChangeIntent, inferAvatarDecisionFromReply } from "./chat-avatar-intent";
+import type { MusicListeningContext } from "./music-listening";
 
 export const DEFAULT_VISION_IMAGE_PROMPT_LIMIT = 1;
 export const MAX_VISION_IMAGE_PROMPT_LIMIT = 20;
@@ -110,6 +111,7 @@ export type ChatMessage = {
     sessionId: string;
     role: ChatMessageRole;
     content: string;
+    listeningContext?: MusicListeningContext | null;
     status: ChatMessageStatus;
     createdAt: string; // ISO date
     order?: number; // Stable per-session display order
