@@ -3,6 +3,8 @@ import "@/styles/imessage-composer-polish.css";
 import { getNow } from "@/lib/virtual-time";
 import { useChatAppearance } from "./use-chat-appearance";
 import { useGlassContrast } from "./use-glass-contrast";
+import { resolveChatBeautyPreset } from "@/lib/chat-beauty-preset";
+import { useGroupBubbleTint } from "./use-group-bubble-tint";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
@@ -1233,7 +1235,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
     const wrapperRef = useRef<HTMLDivElement>(null);
     const chatAppearance = useChatAppearance(bgImageResolved);
-    useGlassContrast(wrapperRef, bgImageResolved, session.beautyPreset === "glass", chatAppearance.dark);
+    const beautyPreset = resolveChatBeautyPreset(session);
+    useGlassContrast(wrapperRef, bgImageResolved, beautyPreset === "glass", chatAppearance.dark);
 
     // 全屏特效：命中触发词的新消息播放表情雨/礼花（微信同款）
     const [activeScreenEffect, setActiveScreenEffect] = useState<ActiveScreenEffect | null>(null);
@@ -1610,6 +1613,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // Flat array of group characters for components that need it
     const groupCharacters = useMemo(() => [...groupCharMap.values()], [groupCharMap]);
     const groupCharacterNames = useMemo(() => groupCharacters.map(item => item.name).filter(Boolean).join("、"), [groupCharacters]);
+    const tintCharacters = useMemo(() => session.isGroup ? groupCharacters : character ? [character] : [], [session.isGroup, groupCharacters, character]);
+    const groupBubbleTint = useGroupBubbleTint(tintCharacters, session.id, chatAppearance.dark, beautyPreset);
 
     const activeRegexes = useMemo<RegexConfig[]>(() => {
         const bindings = loadBindingConfig();
@@ -5435,7 +5440,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     } : undefined;
 
     return (
-        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-chat-dark={chatAppearance.dark || undefined} data-dark-wallpaper={chatAppearance.darkWallpaper || undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-imessage-private="" data-chat-dark={chatAppearance.dark || undefined} data-glass-bubbles={beautyPreset === "glass" || undefined} data-beauty-preset={beautyPreset} data-dark-wallpaper={chatAppearance.darkWallpaper || undefined} {...(session.isGroup ? { "data-imessage-group": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* CSS priority: session > global chat info > homepage appearance CSS. */}
             {globalChatCSS && (
                 <SessionCustomCSS css={globalChatCSS} scope={`.session-${session.id}`} />
@@ -6035,13 +6040,15 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); openMessageContextMenu(msg.id, { x: e.clientX, y: e.clientY }); },
                                             } : {})}
                                             className={`chat-bubble-role-${msg.role} ${isMediaBubble ? "chat-bubble-media" : ""} ${isStandaloneHtmlPreview ? "chat-bubble-html-preview" : ""} ${renderMsg.mediaType === "music_share" ? "chat-bubble-music-share" : ""} ${renderMsg.mediaType === "gift" || renderMsg.mediaType === "image" || isStandaloneHtmlPreview ? "rounded-none" : "rounded-md"} break-words relative cursor-pointer select-none`}
-                                            style={isStandaloneHtmlPreview ? STANDALONE_CARD_BUBBLE_STYLE : undefined}
+                                            style={isStandaloneHtmlPreview ? STANDALONE_CARD_BUBBLE_STYLE : (!renderMsg.mediaType || renderMsg.mediaType === "audio" || renderMsg.mediaType === "quote" || (renderMsg.mediaType === "music_share" && renderMsg.content.trim()) ? groupBubbleTint(msg.senderCharacterId || session.contactId, uiRole(msg) === "user") : undefined)}
                                             data-ui={msg.role === "user" ? "bubble-user" : "bubble-bot"}
                                             data-msg-id={msg.id}
                                             {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                             >
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
+
+                                            {!isMediaBubble && <span className="imessage-bubble-surface" aria-hidden="true" />}
 
                                             <MessageBubble
                                                 msg={renderMsg}
