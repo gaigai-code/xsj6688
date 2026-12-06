@@ -2,6 +2,9 @@ export type MusicChatSharePayload = {
     type: "music";
     title: string;
     artist: string;
+    coverUrl?: string;
+    lyricMode?: "share" | "quote";
+    listeningContext?: import("./music-listening").MusicListeningContext;
 };
 
 export type XiaohongshuNoteChatSharePayload = {

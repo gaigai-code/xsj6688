@@ -134,6 +134,7 @@ export type ChatMessage = {
         | "accept_red_packet" | "decline_red_packet" | "accept_transfer" | "decline_transfer"
         | "payment_request" | "accept_payment_request" | "decline_payment_request"
         | "listening_invite" | "music" | "music_share" | "music_notify" | "music_not_found"
+        | "forwarded_chat"
         | "xiaohongshu_note_share"
         | "gift"
         | "contact_card"
@@ -218,6 +219,9 @@ export type ChatMessage = {
         adminMuteMinutes?: number;// 禁言时长（分钟）
         musicTitle?: string;      // 音乐标题
         musicArtist?: string;     // 音乐歌手
+        musicCoverUrl?: string;   // 音乐封面（歌词分享保留选中的专辑封面）
+        musicTrack?: import("./music-storage").MusicTrack; // 音乐曲目快照；不持久化会过期的播放 URL
+        forwardedChat?: import("./chat-forward-types").ForwardedChat; // 聊天记录转发快照
         xiaohongshuAuthor?: string;       // 小红书分享作者
         xiaohongshuTitle?: string;        // 小红书分享标题
         xiaohongshuBody?: string;         // 小红书分享正文

@@ -6,6 +6,10 @@ export type MomentPost = {
     authorType: "user" | "character";
     authorId: string;               // characterId or "user"
     content: string;
+    chatScreenshot?: { version: 1; perspective: import("./chat-screenshot-view").ScreenshotPerspective; width: number; height: number };
+    musicLyricShare?: { title: string; artist: string; text: string; coverUrl?: string; caption?: string };
+    contentTranslation?: string;
+    contentTranslationSource?: string;
     photoUrl?: string;              // user-uploaded base64 image
     photoDescription?: string;      // AI-generated photo description (for placeholder rendering)
     photoUseReferenceImage?: boolean; // AI-generated photo should use character reference image
@@ -18,6 +22,7 @@ export type MomentPost = {
     location?: string;              // 用户添加的地点
     likes: MomentLike[];
     createdAt: string;              // ISO date string
+    forwardedChat?: import("./chat-forward-types").ForwardedChat; // 朋友圈转发聊天记录快照
 };
 
 export type MomentLike = {

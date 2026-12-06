@@ -174,6 +174,7 @@ export type VoiceApiConfig = {
     /** Minimax voice_setting.pitch（半音，±12）。缺省保持旧行为（0，原声）。 */
     speechPitch?: number;
     customVoices?: { id: string; name: string; createdAt?: number }[];
+    elevenLabs?: { stability?: number; similarity?: number; style?: number; speakerBoost?: boolean; languageCode?: string };
     enableSTT: boolean;
     enableTTS: boolean;
 };

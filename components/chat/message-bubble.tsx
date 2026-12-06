@@ -2399,3 +2399,13 @@ function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpa
         </div>
     );
 }
+
+export function SnapshotMessageBubble({ msg, charName, userName, stickerCharacterId, onImage }: { msg: ChatMessage; charName?: string; userName?: string; stickerCharacterId?: string; onImage?: (url: string) => void }) {
+    if (msg.mediaType === "audio") return <VoiceMessageBubble msg={msg} />;
+    if (msg.mediaType === "listening_invite") return <ListeningInviteCard msg={msg} readOnly />;
+    if (msg.mediaType === "sticker") return <StickerBubble msg={msg} characterId={stickerCharacterId} />;
+    if (msg.mediaType?.startsWith("plugin:")) return <BilingualTextBlock text={msg.content} mode="plain" />;
+    const content = <div inert><MessageBubble msg={msg} charName={charName} userName={userName} /></div>;
+    if (msg.mediaUrl && (msg.mediaType === "image" || msg.mediaType === "media_file")) return <div role="button" tabIndex={0} aria-label="查看图片" onClick={() => onImage?.(msg.mediaUrl!)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onImage?.(msg.mediaUrl!) } }}>{content}</div>;
+    return content;
+}
