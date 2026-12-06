@@ -965,6 +965,41 @@ export function VoiceSettings() {
                                                 )}
                                             </div>
                                         </div>
+                                        {config.provider === "ElevenLabs" && (
+                                            <>
+                                                <label className="flex flex-col gap-1"><span className="menu-desc ml-1">接口地址 (Base URL)</span>
+                                                    <Input value={config.baseUrl || ""} onChange={e => updateConfig(config.id, { baseUrl: e.target.value })} placeholder={ELEVENLABS_BASE_URL} />
+                                                </label>
+                                                <span className="menu-desc">默认直连官方；仅向你信任的 HTTPS 中转填写密钥。同步需音色读取权限，试听会消耗合成额度。</span>
+                                                <label className="flex flex-col gap-1"><span className="menu-desc ml-1">语音模型</span>
+                                                    <select className="ui-select" value={ELEVENLABS_MODELS.includes(config.model || "") ? config.model : "__manual__"} onChange={e => updateConfig(config.id, { model: e.target.value === "__manual__" ? "" : e.target.value })}>
+                                                        {ELEVENLABS_MODELS.map(model => <option key={model} value={model}>{model}</option>)}
+                                                        <option value="__manual__">手动输入模型 ID</option>
+                                                    </select>
+                                                    {!ELEVENLABS_MODELS.includes(config.model || "") && <Input aria-label="ElevenLabs 模型 ID" value={config.model || ""} onChange={e => updateConfig(config.id, { model: e.target.value })} placeholder={ELEVENLABS_DEFAULT_MODEL} />}
+                                                </label>
+                                                {isElevenLabsV4(config.model) ? <>
+                                                    {([ ["stability", "稳定性", .5], ["similarity", "相似度", .75] ] as const).map(([key, label, fallback]) => <label className="flex flex-col gap-1" key={key}>
+                                                        <span className="menu-desc">{label}：{Math.round((config.elevenLabs?.[key] ?? fallback) * 100)}%</span>
+                                                        <input aria-label={`v4 ${label}`} type="range" min="0" max="1" step="0.05" value={config.elevenLabs?.[key] ?? fallback} onChange={e => updateConfig(config.id, { elevenLabs: { ...config.elevenLabs, [key]: Number(e.target.value) } })} />
+                                                    </label>)}
+                                                    <label className="flex flex-col gap-1"><span className="menu-desc">语言代码 · Language code</span>
+                                                        <Input aria-label="v4 语言代码" value={config.elevenLabs?.languageCode || ""} maxLength={2} onChange={e => updateConfig(config.id, { elevenLabs: { ...config.elevenLabs, languageCode: e.target.value.trim().toLowerCase() } })} placeholder="自动识别（留空）" />
+                                                    </label>
+                                                    <span className="menu-desc">留空自动识别；中文 zh、日语 ja、英语 en、韩语 ko。混合语言建议留空；指定语言指导发音，不翻译台词。模型不支持时忽略。v4 不发送旧版语速、风格或音色增强参数。</span>
+                                                </> : usesElevenLabsAccountVoiceSettings(config.model) ? <span className="menu-desc">v3 使用音色默认参数。</span> : <>
+                                                    {([
+                                                        ["stability", "稳定性", .5], ["similarity", "相似度", .75], ["style", "风格强度", 0],
+                                                    ] as const).map(([key, label, fallback]) => <label className="flex flex-col gap-1" key={key}>
+                                                        <span className="menu-desc">{label}：{Math.round((config.elevenLabs?.[key] ?? fallback) * 100)}%</span>
+                                                        <input type="range" min="0" max="1" step="0.05" value={config.elevenLabs?.[key] ?? fallback} onChange={e => updateConfig(config.id, { elevenLabs: { ...config.elevenLabs, [key]: Number(e.target.value) } })} />
+                                                    </label>)}
+                                                    <label className="flex flex-col gap-1"><span className="menu-desc">语速：{(config.speechSpeed ?? 1).toFixed(2)}×</span><input type="range" min="0.7" max="1.2" step="0.05" value={config.speechSpeed ?? 1} onChange={e => updateConfig(config.id, { speechSpeed: Number(e.target.value) })} /></label>
+                                                    <div className="ui-toggle-row"><span className="menu-label">音色增强</span><Toggle checked={config.elevenLabs?.speakerBoost ?? true} onChange={value => updateConfig(config.id, { elevenLabs: { ...config.elevenLabs, speakerBoost: value } })} /></div>
+                                                </>}
+                                                <span className="menu-desc">用于试听、聊天语音及通话发声。已有克隆音色可同步或手填 ID；语音识别仍使用原识别配置。</span>
+                                            </>
+                                        )}
 
                                         <div className="ui-toggle-row">
                                             <span className="menu-label font-medium">启用语音合成 (TTS)</span>

@@ -22,6 +22,8 @@ import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { getNowMs } from "@/lib/virtual-time";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
+import { ForwardedChatCard } from "./forwarded-chat";
+import { ChatScreenshotImage } from "./chat-screenshot-image";
 import { Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui";
 
@@ -374,9 +376,12 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
             {/* Photo area —— 四块内容全无时整个容器不渲染：空壳会照样吃掉自己的下边距
                 （flex 容器不会自塌陷），无配图的帖子正文和时间行之间就凭空多出一截，看着像空了一行。
                 间距用 mb-3 与卡片其余部分（头像行/正文/位置）对齐，media 原本的 mb-5 是全卡唯一的孤例。 */}
+            {post.forwardedChat && !post.chatScreenshot && <div className="mb-3"><ForwardedChatCard record={post.forwardedChat} /></div>}
             {(resolvedPhotoUrl || fallbackPhotoDescription) && (
             <div className="feed-post-media mb-3 w-full flex flex-col gap-2">
-                {resolvedPhotoUrl && (
+                {resolvedPhotoUrl && (post.chatScreenshot ? (
+                    <ChatScreenshotImage url={resolvedPhotoUrl} filename={`moment-${post.id}.png`} />
+                ) : (
                     <MediaImageWithPreview
                         url={resolvedPhotoUrl}
                         title=""
@@ -387,7 +392,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                         onRegenerate={canRegeneratePhoto ? openPhotoPromptEditor : undefined}
                         regenerating={photoRegenerating}
                     />
-                )}
+                ))}
                 {resolvedPhotoUrl && photoRegenerating && (
                     <div className="ts-12 text-[var(--c-icon)] opacity-80">图片重新生成中…</div>
                 )}

@@ -1383,6 +1383,9 @@ function ImageBubble({
                         alt={label}
                         className="chat-photo-card-image block max-w-[240px] max-h-[320px] w-auto h-auto"
                     />
+                    {(d?.tapback || d?.tapbacks?.length) && (
+                        <IMessageTapbackBadge tapback={d.tapback} tapbackBy={d.tapbackBy || "user"} reactions={d.tapbacks} />
+                    )}
                 </div>
                 {previewAndDialog}
             </>
