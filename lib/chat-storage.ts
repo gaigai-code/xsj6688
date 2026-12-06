@@ -97,6 +97,12 @@ export type ChatSession = {
     groupMutes?: Record<string, string>; // (characterId | "self") → mute expiry ISO
     allowAdminActionsOnUser?: boolean; // characters may kick/mute the user (default off)
     isSpectator?: boolean; // 围观群：用户不在群内，只能生成/线下
+    /** 气泡个性配色（按会话存储；群聊按成员配色见群聊气泡取色） */
+    bubbleColors?: import("./chat-bubble-colors").BubbleColors;
+    /** 玻璃 iMessage 气泡样式开关 */
+    glassBubblesEnabled?: boolean;
+    /** 美化预设 */
+    beautyPreset?: import("./chat-beauty-preset").ChatBeautyPreset;
 };
 
 export type ChatMessageStatus = "sending" | "sent" | "read" | "failed";
@@ -136,6 +142,8 @@ export type ChatMessage = {
         | "tool_call"
         | "tool_result"
         | "memory_write_request"
+        | "tapback_action"
+        | "avatar_action"
         | "reading_discuss"
         | "system_instruction"
         | "group_admin_notice"
@@ -256,6 +264,16 @@ export type ChatMessage = {
         appHistoryRole?: ChatMessageRole;
         avatarRecommendationForCharacterId?: string;
         avatarRecommendationStatus?: "pending" | "accepted" | "declined";
+        tapback?: string;          // Tapback 消息反应（单个 emoji）
+        tapbackBy?: "user" | "assistant";
+        tapbacks?: { actorId: string; actorName: string; emoji: string }[]; // 群聊 Tapback 反应列表
+        currency?: string;         // 转账原币种，如 USD/EUR/GBP/JPY/CNY
+        photoGroupId?: string;     // 同一次发送的照片组 ID
+        photoGroupIndex?: number;  // 组内 0-based 顺序
+        photoGroupCount?: number;  // 组内照片总数
+        photoGroupActiveIndex?: number;
+        photoGroupLeadMessageId?: string;
+        photoGroupLeadLabel?: string;
     };
     isTyping?: boolean; // temporary flag for UI rendering
     statusPanel?: string; // AI display-only status content from [状态栏] tags
