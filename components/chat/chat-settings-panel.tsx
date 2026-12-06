@@ -50,6 +50,8 @@ import { getSchemes, saveScheme, deleteScheme, type CSSScheme } from "@/lib/css-
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { KeyboardAutoSendDebounceItem } from "@/components/chat/keyboard-auto-send-debounce-item";
 import { BubbleColorSettings } from "@/components/chat/bubble-color-settings";
+import { resolveChatBeautyPreset } from "@/lib/chat-beauty-preset";
+import { BeautyPresetPicker } from "./beauty-preset-picker";
 import { SessionChatSoundsSection } from "@/components/chat/session-chat-sounds";
 import { ChevronRight, Image as ImageIcon, Video, Mic, UserMinus, UserPlus, Users, Pin, MessageSquare, Search, AlertCircle, Code, Laptop, Trash2, Smile, Sparkles, X, Play, Upload, Download, Save, FolderOpen, Camera, type LucideIcon } from "lucide-react";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
@@ -328,6 +330,7 @@ export function ChatSettingsPanel({
     const [videoBackground, setVideoBackground] = useState<string>(session.videoBackground || "");
     const [voiceBackground, setVoiceBackground] = useState<string>(session.voiceBackground || "");
     const [isPinned, setIsPinned] = useState(session.isPinned || false);
+    const [beautyPreset, setBeautyPreset] = useState(() => resolveChatBeautyPreset(session));
     // 自定义状态栏（状态区）
     const [statusRegion, setStatusRegion] = useState<StatusRegionConfig>(() => getStatusRegionConfig(session.id, !session.isGroup));
     const [statusUsesGlobal, setStatusUsesGlobal] = useState(() => !session.isGroup && !hasOwnStatusRegionConfig(session.id));
@@ -949,7 +952,7 @@ export function ChatSettingsPanel({
     const displayedSearchMessages = searchMode ? searchResults : searchHistoryMessages;
 
     return (
-        <PageShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
+        <PageShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100] imessage-settings-page">
             <div className="page-menu chat-info-menu">
                 {/* Basic Info & Search */}
                 <div className="menu-group">
@@ -984,6 +987,19 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
+                    <div className="menu-item">
+                        <ChatInfoIcon icon={Sparkles} color={CONTENT_APP_ACCENTS.chat} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">美化预设</span>
+                            <span className="menu-desc">仅应用于当前聊天</span>
+                        </div>
+                        <div className="menu-right">
+                            <BeautyPresetPicker value={beautyPreset} onChange={preset => {
+                                setBeautyPreset(preset);
+                                updateSession({ beautyPreset: preset, glassBubblesEnabled: preset === "glass" });
+                            }} />
+                        </div>
+                    </div>
                     {!session.isGroup && isAgentComputerConfigured() && (
                         <button className="menu-item" onClick={() => setShowComputer(true)}>
                             <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />

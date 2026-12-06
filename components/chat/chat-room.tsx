@@ -5,6 +5,7 @@ import { useChatAppearance } from "./use-chat-appearance";
 import { useGlassContrast } from "./use-glass-contrast";
 import { resolveChatBeautyPreset } from "@/lib/chat-beauty-preset";
 import { useGroupBubbleTint } from "./use-group-bubble-tint";
+import { useChatEdgeTint } from "./use-chat-edge-tint";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
@@ -189,6 +190,7 @@ const CHAT_VISUAL_MEDIA_TYPES = new Set([
     "image",
     "location",
     "music_share",
+    "listening_invite",
     "xiaohongshu_note_share",
     "app_card",
     "audio",
@@ -237,6 +239,7 @@ const CHAT_MEDIA_BUBBLE_TYPES = new Set([
     "image",
     "location",
     "music_share",
+    "listening_invite",
     "xiaohongshu_note_share",
     "app_card",
     "media_file",
@@ -749,7 +752,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     ];
 
     return (
-        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input">
+        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input" data-imessage-private="">
             {theaterMode && (
                 <div className="chat-theater-mode-strip" role="status">
                     <span className="chat-theater-mode-icon" aria-hidden="true">
@@ -1009,7 +1012,7 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
     };
 
     return (
-        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input">
+        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input" data-imessage-private="">
             <textarea
                 ref={textareaRef}
                 rows={1}
@@ -1372,6 +1375,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const longPressTriggeredRef = useRef(false);
 
     const scrollRef = useRef<HTMLDivElement>(null);
+    useChatEdgeTint(scrollRef);
     const mountedRef = useRef(true);
     const isGeneratingRef = useRef(false);
     const visibleMessagesRef = useRef<ChatMessage[]>([]);
@@ -5466,7 +5470,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     } : undefined;
 
     return (
-        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-imessage-private="" data-chat-dark={chatAppearance.dark || undefined} data-glass-bubbles={beautyPreset === "glass" || undefined} data-beauty-preset={beautyPreset} data-dark-wallpaper={chatAppearance.darkWallpaper || undefined} {...(session.isGroup ? { "data-imessage-group": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={{ ...chatRoomBackgroundStyle, "--chat-send-surface": groupBubbleTint(undefined, true)["--chat-send-surface"], "--chat-send-ink": groupBubbleTint(undefined, true)["--chat-send-ink"] }} data-imessage-private="" data-chat-dark={chatAppearance.dark || undefined} data-glass-bubbles={beautyPreset === "glass" || undefined} data-beauty-preset={beautyPreset} data-dark-wallpaper={chatAppearance.darkWallpaper || undefined} {...(session.isGroup ? { "data-imessage-group": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* CSS priority: session > global chat info > homepage appearance CSS. */}
             {globalChatCSS && (
                 <SessionCustomCSS css={globalChatCSS} scope={`.session-${session.id}`} />
@@ -5480,7 +5484,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {/* Header */}
             <header className="page-header chat-room-main-pane" data-ui="header">
                 <div className="page-header-safe-area" />
-                <div className="page-header-content">
+                <div className="page-header-content imessage-private-header">
                     <button className="page-back-btn" type="button" onClick={onBack} aria-label="返回">
                         <ChevronLeft size={24} strokeWidth={1.5} />
                     </button>
@@ -6068,6 +6072,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             className={`chat-bubble-role-${msg.role} ${isMediaBubble ? "chat-bubble-media" : ""} ${isStandaloneHtmlPreview ? "chat-bubble-html-preview" : ""} ${renderMsg.mediaType === "music_share" ? "chat-bubble-music-share" : ""} ${renderMsg.mediaType === "gift" || renderMsg.mediaType === "image" || isStandaloneHtmlPreview ? "rounded-none" : "rounded-md"} break-words relative cursor-pointer select-none`}
                                             style={isStandaloneHtmlPreview ? STANDALONE_CARD_BUBBLE_STYLE : (!renderMsg.mediaType || renderMsg.mediaType === "audio" || renderMsg.mediaType === "quote" || (renderMsg.mediaType === "music_share" && renderMsg.content.trim()) ? groupBubbleTint(msg.senderCharacterId || session.contactId, uiRole(msg) === "user") : undefined)}
                                             data-ui={msg.role === "user" ? "bubble-user" : "bubble-bot"}
+                                            data-media-type={renderMsg.mediaType || "text"}
                                             data-msg-id={msg.id}
                                             {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                             >
@@ -6194,7 +6199,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 return part.texts.map((segText, j) => {
                                     const isTyping = isLastPart && j === part.texts.length - 1;
                                     return (
-                                        <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant">
+                                        <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant" style={groupBubbleTint(part.characterId)}>
                                             <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
                                                 <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                     {senderChar?.avatar ? <img src={senderChar.avatar} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
@@ -6216,7 +6221,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             streamPreview.texts.map((segText, j) => {
                                 const isTyping = j === (streamPreview.texts?.length ?? 0) - 1;
                                 return (
-                                    <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant">
+                                    <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant" style={groupBubbleTint(session.contactId)}>
                                         <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
                                             <div className="w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden">
                                                 {character?.avatar ? <img src={character.avatar} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}

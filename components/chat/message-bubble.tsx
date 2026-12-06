@@ -28,6 +28,7 @@ import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { ListeningInviteCard } from "./listening-invite-card";
 import { IMessageTapbackBadge } from "./imessage-tapback-badge";
+import { ForwardedChatCard } from "./forwarded-chat";
 import { ScanPayCard } from "@/components/chat/scan-pay-card";
 import { payWithWalletBalance } from "@/lib/wallet-storage";
 import { formatShoppingPaymentRequestHistory } from "@/lib/shopping-payment-request";
@@ -121,6 +122,8 @@ export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charNa
             return <MusicShareBubble msg={msg} onPlay={onMusicPlay} />;
         case "listening_invite":
             return <ListeningInviteCard msg={msg} />;
+        case "forwarded_chat":
+            return msg.mediaData?.forwardedChat ? <ForwardedChatCard record={msg.mediaData.forwardedChat} onMusicPlay={onMusicPlay} /> : <span>聊天记录不可用</span>;
         case "media_file":
             return <MediaFileBubble msg={msg} onUpdate={onUpdate} characterId={characterId} />;
         case "xiaohongshu_note_share":

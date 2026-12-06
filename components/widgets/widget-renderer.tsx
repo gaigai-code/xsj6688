@@ -13,6 +13,7 @@ import { getNow } from "@/lib/virtual-time";
 import { getMascotSettingsSnapshot, resolveMascotImageRef, subscribeMascotSettings } from "@/lib/mascot-settings";
 import { loadDIYTemplates } from "@/lib/widget-storage";
 import { DIYWidgetRenderer } from "@/components/widgets/diy-widget-renderer";
+import { LiveMusicWidget } from "@/components/widgets/live-music-widget";
 
 const DEFAULT_WHITE_IMAGE =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="transparent"/></svg>';
@@ -92,6 +93,10 @@ function WidgetContent({
   switch (type) {
     case "music":
       return <MusicWidget config={config} widgetId={widgetId} onConfigChange={onConfigChange} />;
+    case "liveMusicSquare":
+      return <LiveMusicWidget {...props} />;
+    case "liveMusicWide":
+      return <LiveMusicWidget wide {...props} />;
     case "calendar":
       return <CalendarWidget />;
     case "clock":

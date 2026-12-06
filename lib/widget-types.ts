@@ -18,6 +18,8 @@ export type WidgetType =
   | "ticketStub"
   | "postCard"
   | "profileCard"
+  | "liveMusicSquare"
+  | "liveMusicWide"
   | (string & {});
 
 export type DIYTemplateSlot = {
@@ -96,6 +98,8 @@ export const WIDGET_SIZE_CELLS: Record<WidgetSize, [number, number]> = {
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   // 2×4 wide
   { type: "music", name: "\u97F3\u4E50\u64AD\u653E\u5668", desc: "\u5C01\u9762 + \u6B4C\u540D + \u64AD\u653E\u63A7\u5236", size: "2x4" },
+  { type: "liveMusicSquare", name: "\u97F3\u4E50 \u00B7 \u5C0F\u65B9\u5757", desc: "\u771F\u5B9E\u5C01\u9762\u53D6\u8272 \u00B7 \u64AD\u653E\u6682\u505C \u00B7 \u6253\u5F00\u64AD\u653E\u5668", size: "2x2", track: "freestyle" },
+  { type: "liveMusicWide", name: "\u97F3\u4E50 \u00B7 \u6A2A\u5411\u5361", desc: "\u6B63\u5728\u64AD\u653E + \u56DB\u9996\u961F\u5217\u5FEB\u6377\u64AD\u653E\uFF0C\u5171\u7528\u97F3\u4E50 App", size: "2x4", track: "freestyle" },
   { type: "interviewMagazine", name: "在场摘录", desc: "照片 + 本期访谈摘录翻页卡", size: "2x4" },
   // 2×2
   { type: "calendar", name: "\u65E5\u5386", desc: "\u6708\u89C6\u56FE + \u9AD8\u4EAE\u4ECA\u5929", size: "2x2" },
